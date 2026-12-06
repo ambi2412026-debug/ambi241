@@ -27,6 +27,7 @@
         default:        [[660,0.07,0],[880,0.12,0.1]]
       };
       var notes = patterns[type] || patterns.default;
+      try{ if(window.ambiVibrate) window.ambiVibrate(type); }catch(e){}
       notes.forEach(function(n){
         var osc  = ctx.createOscillator();
         var gain = ctx.createGain();
