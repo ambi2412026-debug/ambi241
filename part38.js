@@ -16,6 +16,9 @@
 
     /* Joue un son selon le type (message, ami, paiement, notif, alerte) */
     function playNotifSound(type){
+      var _m = (window.ambiNotifMode ? window.ambiNotifMode(type) : {sound:true,vib:true,vol:0.22});
+      if(_m.vib){ try{ if(window.ambiVibrate) window.ambiVibrate(type); }catch(e){} }
+      if(!_m.sound) return;
       var ctx = _getAudioCtx();
       if(!ctx) return;
       /* Patterns de notes : [fréquence, durée_s, délai_s] */
@@ -27,7 +30,6 @@
         default:        [[660,0.07,0],[880,0.12,0.1]]
       };
       var notes = patterns[type] || patterns.default;
-      try{ if(window.ambiVibrate) window.ambiVibrate(type); }catch(e){}
       notes.forEach(function(n){
         var osc  = ctx.createOscillator();
         var gain = ctx.createGain();
@@ -36,7 +38,7 @@
         osc.type = (type === 'alert') ? 'sawtooth' : 'sine';
         osc.frequency.setValueAtTime(n[0], ctx.currentTime + n[2]);
         gain.gain.setValueAtTime(0, ctx.currentTime + n[2]);
-        gain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + n[2] + 0.01);
+        gain.gain.linearRampToValueAtTime(_m.vol, ctx.currentTime + n[2] + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + n[2] + n[1]);
         osc.start(ctx.currentTime + n[2]);
         osc.stop(ctx.currentTime + n[2] + n[1] + 0.02);

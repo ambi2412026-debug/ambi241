@@ -182,7 +182,7 @@ self.addEventListener('push', function(event) {
 
   event.waitUntil(
     Promise.all([
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (l) { if (data.__fcm && l.some(function (c) { return c.visibilityState === 'visible'; })) return; return self.registration.showNotification(title, options); }),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (l) { if (data.__fcm && l.some(function (c) { return c.visibilityState === 'visible'; })) return; return _ambiShow(title, options, data); }),
       count > 0 && self.registration.setAppBadge
         ? self.registration.setAppBadge(count)
         : Promise.resolve()
@@ -241,3 +241,33 @@ self.addEventListener('message', function(event) {
     self.skipWaiting();
   }
 });
+
+
+// ── AMBI241 notif pro : vibration par type, urgence persistante, ne pas déranger ──
+var _AMBI_VIB = { message:[120,60,120], friend:[100,50,100,50,200], paiement:[80,40,80,40,240], payment:[80,40,80,40,240], alert:[300,100,300,100,300,100,500], urgent:[300,100,300,100,300,100,500] };
+function _ambiShow(title, options, data) {
+  return caches.open('ambi241-notif-settings')
+    .then(function (c) { return c.match(self.registration.scope + '__notif_settings__'); })
+    .then(function (r) { return r ? r.json() : {}; })
+    .catch(function () { return {}; })
+    .then(function (s) {
+      s = s || {};
+      var k = String((data && (data.type || data.key || data.tag)) || '').toLowerCase();
+      var urgent = !!(data && data.urgent) || /urgent|alert/.test(k);
+      var pat = null;
+      Object.keys(_AMBI_VIB).forEach(function (n) { if (!pat && k.indexOf(n) !== -1) pat = _AMBI_VIB[n]; });
+      options.vibrate = pat || [200, 100, 200];
+      if (s.vibration === false) delete options.vibrate;
+      if (urgent) options.requireInteraction = true;
+      options.renotify = true;
+      var d = s.dnd;
+      if (d && d.on && !urgent) {
+        var t = new Date(), n = t.getHours() * 60 + t.getMinutes();
+        var f = function (h) { var p = String(h || '0:0').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); };
+        var a = f(d.from), b = f(d.to);
+        var dedans = a <= b ? (n >= a && n < b) : (n >= a || n < b);
+        if (dedans) { options.silent = true; delete options.vibrate; }
+      }
+      return self.registration.showNotification(title, options);
+    });
+}
